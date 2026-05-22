@@ -1,0 +1,69 @@
+```yaml
+   ---
+   - name: Deploy Lab4 Python HTTP Service
+     hosts: lab4
+     become: true
+
+     tasks:
+       - name: Install required system packages
+         apt:
+           name:
+             - git
+             - curl
+             - python3
+           state: present
+           update_cache: yes
+
+       - name: Ensure target service directory exists
+         file:
+           path: /opt/lab4-service/html
+           state: directory
+           owner: www-data
+           group: www-data
+           mode: '0755'
+
+       - name: Deploy index.html with student surname
+         copy:
+           dest: /opt/lab4-service/html/index.html
+           content: "<h1>Студент: Сулейманян</h1>"
+           owner: www-data
+           group: www-data
+           mode: '0644'
+
+       - name: Copy service deployment script
+         copy:
+           src: ../src/service.sh
+           dest: /opt/lab4-service/service.sh
+           owner: www-data
+           group: www-data
+           mode: '0755'
+
+       - name: Deploy systemd unit file
+         copy:
+           src: ../src/systemd/lab4-service.service
+           dest: /etc/systemd/system/lab4-service.service
+           owner: root
+           group: root
+           mode: '0644'
+         notify: Reload systemd
+
+       - name: Ensure service is started and enabled
+         systemd:
+           name: lab4-service
+           state: started
+           enabled: yes
+
+       - name: Check service health via Ansible (HTTP 200)
+         uri:
+           url: http://127.0.0.1:8000/
+           status_code: 200
+         register: http_result
+
+       - name: Show healthcheck result
+         debug:
+           msg: "Service is UP and running! Response status is {{ http_result.status }}"
+
+     handlers:
+       - name: Reload systemd
+         systemd:
+           daemon_reload: yes
